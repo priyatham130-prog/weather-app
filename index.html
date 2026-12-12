@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weather · weather</title>
+<meta name="description" content="A small weather app built with plain HTML, CSS and JavaScript. It reads live data from the free Open-Meteo API.">
+<meta name="theme-color" content="#eaf2fd">
+<style>
+  
+  :root {
+    --ink: #0d1b2a;
+    --muted: #5b6b7c;
+    --bg: #bf1c2c;
+    --card: #dbd7cd;
+    --accent: #62c023;
+    --accent-soft: #769ad8;
+    --line: #4f81c2;
+    --warm: #ef9d2f;
+    --radius: 20px;
+    --shadow: 0 10px 30px rgba(32, 68, 106, 0.07);
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(900px 420px at 12% -10%, #d3e6ff 0%, rgba(211, 230, 255, 0) 70%),
+      radial-gradient(700px 380px at 95% 0%, #e8f0ff 0%, rgba(232, 240, 255, 0) 65%),
+      linear-gradient(180deg, #e9f2fe 0%, #f6f9fd 55%, #f7fafd 100%);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+  }
+
+  
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 20px;
+    letter-spacing: -0.01em;
+  }
+
+  .brand svg { display: block; }
+
+  .brand span {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--muted);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    margin-left: 2px;
+  }
+
+  .unit {
+    display: inline-flex;
+    background: #ffffff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 3px;
+    box-shadow: 0 2px 8px rgba(13, 27, 42, 0.04);
+  }
+
+  .unit button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .unit button.is-on {
+    background: var(--ink);
+    color: #ffffff;
+  }
+
+  
+
+  .search { position: relative; margin-bottom: 20px; }
+
+  .search form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 6px 6px 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .search form:focus-within {
+    border-color: #b9d2f7;
+    box-shadow: 0 0 0 4px rgba(30, 111, 235, 0.12);
+  }
+
+  .search .icon {
+    color: var(--muted);
+    flex: 0 0 auto;
+    display: flex;
+  }
+
+  .search input {
+    flex: 1 1 auto;
+    border: 0;
+    outline: 0;
+    font: inherit;
+    font-size: 16px;
+    padding: 10px 4px;
+    background: transparent;
+    color: var(--ink);
+    min-width: 0;
+  }
+
+  .search input::placeholder { color: #9aa8b8; }
+
+  .search form button {
+    border: 0;
+    background: var(--accent);
+    color: #ffffff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    flex: 0 0 auto;
+  }
+
+  .search form button:hover { background: #1a61cf; }
+
+  /* dropdown of city matches */
+  .suggestions {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 8px);
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: 0 18px 40px rgba(13, 27, 42, 0.14);
+    max-height: 320px;
+    overflow-y: auto;
+  }
+
+  .suggestions li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 15px;
+  }
+
+  .suggestions li .name { font-weight: 500; }
+
+  .suggestions li .where {
+    color: var(--muted);
+    font-size: 13px;
+    margin-left: auto;
+    text-align: right;
+    padding-left: 12px;
+  }
+
+  .suggestions li[aria-selected="true"],
+  .suggestions li:hover {
+    background: var(--accent-soft);
+  }
+
+  .suggestions .empty {
+    color: var(--muted);
+    font-size: 14px;
+    cursor: default;
+    display: block;
+  }
+
+  
+  .recent {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+
+  .recent:empty { display: none; }
+
+  .chip {
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .chip:hover { border-color: #b9d2f7; background: #ffffff; }
+
+  
+
+  .card {
+    background: var(--card);
+    border: 1px solid rgba(13, 27, 42, 0.05);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 22px;
+    margin-bottom: 18px;
+  }
+
+  .card h2 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin: 0 0 16px;
+  }
+
+  /* ---------- current conditions ---------- */
+
+  .current { position: relative; overflow: hidden; }
+
+  .place h1 {
+    font-size: 22px;
+    margin: 0;
+    letter-spacing: -0.01em;
+  }
+
+  .place p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .now {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    margin: 18px 0 20px;
+    flex-wrap: wrap;
+  }
+
+  .now-icon { flex: 0 0 auto; display: flex; }
+
+  .now-temp {
+    font-size: clamp(56px, 13vw, 92px);
+    font-weight: 700;
+    line-height: 0.9;
+    letter-spacing: -0.05em;
+    display: flex;
+    align-items: flex-start;
+  }
+
+  .now-temp .deg {
+    font-size: 0.4em;
+    font-weight: 600;
+    margin-top: 0.18em;
+    color: var(--muted);
+  }
+
+  .now-meta p { margin: 0; }
+
+  .now-meta .desc {
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .now-meta .muted { margin-top: 4px; }
+
+  .muted { color: var(--muted); font-size: 14px; }
+
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 0;
+    padding: 16px 0 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .stats div { min-width: 0; }
+
+  .stats dt {
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  .stats dd {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- hourly chart ---------- */
+
+  .chart { overflow: hidden; }
+
+  .chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .chart .axis { fill: var(--muted); font-size: 12px; }
+  .chart .value { fill: var(--ink); font-size: 12px; font-weight: 600; }
+
+  /* ---------- daily rows ---------- */
+
+  .daily-list { list-style: none; margin: 0; padding: 0; }
+
+  .daily-list li {
+    display: grid;
+    grid-template-columns: 56px 30px minmax(0, 1fr) 190px auto;
+    align-items: center;
+    gap: 14px;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .daily-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+
+  .day-name { font-size: 14px; font-weight: 600; }
+
+  .day-desc {
+    font-size: 13px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* the bar sits on one shared scale for the whole week, so a longer
+     bar really does mean a warmer day */
+  .bar {
+    position: relative;
+    height: 6px;
+    border-radius: 999px;
+    background: #eef2f7;
+    overflow: hidden;
+  }
+
+  .bar span {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #8ec0ff, #f3bb6b);
+  }
+
+  .temps {
+    text-align: right;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-width: 86px;
+  }
+
+  .temps b { font-weight: 700; }
+  .temps i { font-style: normal; color: var(--muted); margin-left: 6px; }
+
+  /* ---------- loading, error, empty ---------- */
+
+  .skeleton {
+    background: var(--card);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 22px;
+    margin-bottom: 18px;
+  }
+
+  .sk-line {
+    height: 14px;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #eef2f8 25%, #f7f9fc 37%, #eef2f8 63%);
+    background-size: 400% 100%;
+    animation: shimmer 1.3s ease-in-out infinite;
+    margin-bottom: 12px;
+  }
+
+  .sk-line.big { height: 64px; width: 45%; border-radius: 16px; }
+  .sk-line.short { width: 35%; }
+
+  @keyframes shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+  }
+
+  .error-card {
+    background: #fff7f5;
+    border: 1px solid #ffd9cf;
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 18px;
+  }
+
+  .error-card h2 {
+    font-size: 18px;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #9c2f12;
+    margin: 0 0 6px;
+  }
+
+  .error-card p { margin: 0 0 16px; color: #7a3a26; font-size: 15px; line-height: 1.5; }
+
+  .error-card button {
+    border: 0;
+    background: #9c2f12;
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    font-size: 14px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  .foot {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    margin-top: 26px;
+    line-height: 1.6;
+  }
+
+  .foot a { color: inherit; }
+
+  .sr-only {
+    position: absolute;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 560px) {
+    .app { padding: 18px 14px 36px; }
+    .card { padding: 18px; border-radius: 16px; }
+    .stats { grid-template-columns: repeat(2, 1fr); gap: 14px; }
+    .daily-list li { grid-template-columns: 46px 28px minmax(0, 1fr) auto; gap: 10px; }
+    .day-desc { display: none; }
+    .temps { min-width: 74px; }
+    .search form button { padding: 10px 14px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sk-line { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ============ top bar ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <!-- small cloud mark, drawn with SVG so there is no image file to load -->
+      <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
+        <path d="M18 46h27a9 9 0 0 0 1.2-17.9A13 13 0 0 0 21 23.5 9.5 9.5 0 0 0 18 46z"
+              fill="#e7f0ff" stroke="#1e6feb" stroke-width="3" stroke-linejoin="round"/>
+        <circle cx="44" cy="17" r="6" fill="#ef9d2f"/>
+      </svg>
+      Weather <span>weather</span>
+    </div>
+
+    <div class="unit" role="group" aria-label="Temperature unit">
+      <button type="button" data-unit="c" class="is-on" aria-pressed="true">°C</button>
+      <button type="button" data-unit="f" aria-pressed="false">°F</button>
+    </div>
+  </header>
+
+  <!-- ============ search ============ -->
+  <section class="search">
+    <form id="search-form" role="search" autocomplete="off">
+      <span class="icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="11" cy="11" r="7"></circle>
+          <line x1="16.5" y1="16.5" x2="21" y2="21"></line>
+        </svg>
+      </span>
+      <label class="sr-only" for="city-input">Search for a city</label>
+      <input id="city-input" type="text" placeholder="Search a city, e.g. Hyderabad"
+             role="combobox" aria-autocomplete="list" aria-controls="suggestions"
+             aria-expanded="false" spellcheck="false">
+      <button type="submit">Search</button>
+    </form>
+
+    <!-- filled by JavaScript as you type -->
+    <ul class="suggestions" id="suggestions" role="listbox" aria-label="City matches" hidden></ul>
+
+    <!-- recently opened cities, kept in localStorage -->
+    <div class="recent" id="recent" aria-label="Recent cities"></div>
+  </section>
+
+  <!-- ============ main area ============ -->
+  <main id="main" aria-live="polite">
+
+    <!-- shown while a request is running -->
+    <section id="loading" class="skeleton" aria-hidden="true" hidden>
+      <div class="sk-line short"></div>
+      <div class="sk-line big"></div>
+      <div class="sk-line"></div>
+      <div class="sk-line short"></div>
+    </section>
+
+    <!-- shown when something goes wrong -->
+    <section id="error" class="error-card" role="alert" hidden>
+      <h2 id="error-title">Something went wrong</h2>
+      <p id="error-text"></p>
+      <button type="button" id="retry">Try again</button>
+    </section>
+
+    <!-- the weather itself -->
+    <section id="weather" hidden>
+      <article class="card current">
+        <div class="place">
+          <h1 id="place-name">Hyderabad</h1>
+          <p id="place-sub">Telangana, India</p>
+        </div>
+
+        <div class="now">
+          <div class="now-icon" id="now-icon" aria-hidden="true"></div>
+          <div class="now-temp"><span id="now-temp">--</span><span class="deg">°</span></div>
+          <div class="now-meta">
+            <p class="desc" id="now-desc">--</p>
+            <p class="muted" id="now-feels">Feels like --</p>
+            <p class="muted" id="now-hilo">H -- · L --</p>
+          </div>
+        </div>
+
+        <dl class="stats">
+          <div><dt>Humidity</dt><dd id="stat-humidity">--</dd></div>
+          <div><dt>Wind</dt><dd id="stat-wind">--</dd></div>
+          <div><dt>Rain chance</dt><dd id="stat-rain">--</dd></div>
+          <div><dt>Local time</dt><dd id="stat-time">--</dd></div>
+        </dl>
+      </article>
+
+      <article class="card hourly">
+        <h2>Next 24 hours</h2>
+        <div class="chart" id="chart"></div>
+      </article>
+
+      <article class="card daily">
+        <h2>7-day forecast</h2>
+        <ul class="daily-list" id="daily-list"></ul>
+      </article>
+    </section>
+  </main>
+
+  <p class="foot">
+    Weather data from <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>.
+    Free, and no API key needed. Built with plain HTML, CSS and JavaScript.
+  </p>
+</div>
+
+<script>
+/* ====================================================================
+   BAADAL, a small weather app.
+
+   The whole app is this one file. Read it top to bottom and it goes:
+
+     1. settings and element lookups
+     2. the two API addresses
+     3. weather codes turned into words and icons
+     4. small helpers (format a temperature, an hour, a day)
+     5. searching for a city (typing, suggestions, keyboard)
+     6. loading the weather (fetch, async/await, try/catch)
+     7. drawing it on the page
+     8. the °C / °F switch
+     9. recent cities in localStorage
+    10. start up
+
+   Every network call is a `fetch`. Every `fetch` returns a Promise.
+   `await` pauses the function until the Promise settles, so the code
+   reads top to bottom instead of nesting callbacks. That is the whole
+   trick, and it is the thing to be able to explain out loud.
+   ==================================================================== */
+
+
+/* ------------------------------------------------------------------
+   1. SETTINGS AND ELEMENT LOOKUPS
+
+   `document.getElementById` is slow to call in a loop, so each element
+   is looked up once here and kept in a variable.
+   ------------------------------------------------------------------ */
+
+const DEFAULT_PLACE = {
+  name: 'Hyderabad',
+  admin1: 'Telangana',
+  country: 'India',
+  latitude: 17.38405,
+  longitude: 78.45636
+};
+
+const STORAGE = {
+  unit: 'baadal.unit',
+  recent: 'baadal.recent',
+  lastPlace: 'baadal.lastPlace'
+};
+
+const el = {
+  form: document.getElementById('search-form'),
+  input: document.getElementById('city-input'),
+  suggestions: document.getElementById('suggestions'),
+  recent: document.getElementById('recent'),
+  loading: document.getElementById('loading'),
+  error: document.getElementById('error'),
+  errorTitle: document.getElementById('error-title'),
+  errorText: document.getElementById('error-text'),
+  retry: document.getElementById('retry'),
+  weather: document.getElementById('weather'),
+  placeName: document.getElementById('place-name'),
+  placeSub: document.getElementById('place-sub'),
+  nowIcon: document.getElementById('now-icon'),
+  nowTemp: document.getElementById('now-temp'),
+  nowDesc: document.getElementById('now-desc'),
+  nowFeels: document.getElementById('now-feels'),
+  nowHilo: document.getElementById('now-hilo'),
+  statHumidity: document.getElementById('stat-humidity'),
+  statWind: document.getElementById('stat-wind'),
+  statRain: document.getElementById('stat-rain'),
+  statTime: document.getElementById('stat-time'),
+  chart: document.getElementById('chart'),
+  dailyList: document.getElementById('daily-list'),
+  unitButtons: document.querySelectorAll('.unit button')
+};
+
+/* Everything the page currently knows lives in one object. When
+   something changes we update this, then redraw from it. One source of
+   truth is much easier to debug than data spread over the page. */
+const state = {
+  place: null,        // { name, admin1, country, latitude, longitude }
+  data: null,         // the forecast JSON from Open-Meteo
+  unit: 'c',          // 'c' or 'f'
+  recent: [],         // array of places, newest first
+  lastAction: null,   // a function the Retry button can call again
+  requestId: 0,       // lets us ignore answers to outdated requests
+  controller: null    // AbortController for the request in flight
+};
+
+
+/* ------------------------------------------------------------------
+   2. THE TWO API ADDRESSES
+
+   Open-Meteo is free and needs no key, which matters twice: there is no
+   secret to leak into a public repo, and there is nothing to sign up
+   for before the project runs.
+
+   - geocoding turns a city name into coordinates
+   - forecast turns coordinates into weather
+   ------------------------------------------------------------------ */
+
+const API = {
+  geocode: 'https://geocoding-api.open-meteo.com/v1/search',
+  forecast: 'https://api.open-meteo.com/v1/forecast'
+};
+
+
+/* ------------------------------------------------------------------
+   3. WEATHER CODES
+
+   Open-Meteo does not send "rain". It sends a number, defined by the
+   WMO (World Meteorological Organization). Example: 61 means light
+   rain. This table turns the number into words for a person and the
+   name of an icon to draw.
+
+   Anything missing from the table falls back to "Unknown" and a cloud,
+   so a new code can never break the page.
+   ------------------------------------------------------------------ */
+
+const WEATHER_CODES = {
+  0:  { text: 'Clear sky',           icon: 'sun' },
+  1:  { text: 'Mainly clear',        icon: 'sun' },
+  2:  { text: 'Partly cloudy',       icon: 'partly' },
+  3:  { text: 'Overcast',            icon: 'cloud' },
+  45: { text: 'Fog',                 icon: 'fog' },
+  48: { text: 'Freezing fog',        icon: 'fog' },
+  51: { text: 'Light drizzle',       icon: 'drizzle' },
+  53: { text: 'Drizzle',             icon: 'drizzle' },
+  55: { text: 'Heavy drizzle',       icon: 'drizzle' },
+  56: { text: 'Freezing drizzle',    icon: 'drizzle' },
+  57: { text: 'Freezing drizzle',    icon: 'drizzle' },
+  61: { text: 'Light rain',          icon: 'rain' },
+  63: { text: 'Rain',                icon: 'rain' },
+  65: { text: 'Heavy rain',          icon: 'rain' },
+  66: { text: 'Freezing rain',       icon: 'rain' },
+  67: { text: 'Freezing rain',       icon: 'rain' },
+  71: { text: 'Light snow',          icon: 'snow' },
+  73: { text: 'Snow',                icon: 'snow' },
+  75: { text: 'Heavy snow',          icon: 'snow' },
+  77: { text: 'Snow grains',         icon: 'snow' },
+  80: { text: 'Light showers',       icon: 'rain' },
+  81: { text: 'Showers',             icon: 'rain' },
+  82: { text: 'Heavy showers',       icon: 'rain' },
+  85: { text: 'Snow showers',        icon: 'snow' },
+  86: { text: 'Heavy snow showers',  icon: 'snow' },
+  95: { text: 'Thunderstorm',        icon: 'storm' },
+  96: { text: 'Thunderstorm, hail',  icon: 'storm' },
+  99: { text: 'Thunderstorm, hail',  icon: 'storm' }
+};
+
+function describe(code) {
+  return WEATHER_CODES[code] || { text: 'Unknown', icon: 'cloud' };
+}
+
+/* Icons are small SVG drawings written as strings. No icon library, no
+   image files, and the colour is picked here rather than in CSS. */
+function icon(name, size = 64) {
+  const cloud = '<path d="M18 46h27a9 9 0 0 0 1.2-17.9A13 13 0 0 0 21 23.5 9.5 9.5 0 0 0 18 46z" fill="#f2f6fc" stroke="#93a7bd" stroke-width="3" stroke-linejoin="round"/>';
+
+  const shapes = {
+    sun: '<circle cx="32" cy="32" r="12" fill="#ef9d2f"/>' +
+         '<g stroke="#ef9d2f" stroke-width="3" stroke-linecap="round">' +
+         '<line x1="32" y1="8" x2="32" y2="15"/><line x1="32" y1="49" x2="32" y2="56"/>' +
+         '<line x1="8" y1="32" x2="15" y2="32"/><line x1="49" y1="32" x2="56" y2="32"/>' +
+         '<line x1="15" y1="15" x2="20" y2="20"/><line x1="44" y1="44" x2="49" y2="49"/>' +
+         '<line x1="49" y1="15" x2="44" y2="20"/><line x1="20" y1="44" x2="15" y2="49"/>' +
+         '</g>',
+    partly: '<circle cx="42" cy="22" r="9" fill="#ef9d2f"/>' +
+            '<path d="M18 48h25a8 8 0 0 0 1-15.9A11.5 11.5 0 0 0 21 27 8.5 8.5 0 0 0 18 48z" fill="#f7fafd" stroke="#93a7bd" stroke-width="3" stroke-linejoin="round"/>',
+    cloud: cloud,
+    fog: cloud +
+         '<g stroke="#93a7bd" stroke-width="3" stroke-linecap="round">' +
+         '<line x1="14" y1="53" x2="44" y2="53"/><line x1="22" y1="59" x2="50" y2="59"/></g>',
+    drizzle: cloud +
+         '<g stroke="#4b93e8" stroke-width="3" stroke-linecap="round">' +
+         '<line x1="24" y1="51" x2="22" y2="57"/><line x1="34" y1="51" x2="32" y2="57"/></g>',
+    rain: cloud +
+         '<g stroke="#4b93e8" stroke-width="3" stroke-linecap="round">' +
+         '<line x1="24" y1="51" x2="21" y2="60"/><line x1="34" y1="51" x2="31" y2="60"/>' +
+         '<line x1="44" y1="51" x2="41" y2="60"/></g>',
+    snow: cloud +
+         '<g stroke="#7fb2ff" stroke-width="3" stroke-linecap="round">' +
+         '<line x1="24" y1="52" x2="24" y2="60"/><line x1="20" y1="54" x2="28" y2="58"/>' +
+         '<line x1="28" y1="54" x2="20" y2="58"/>' +
+         '<line x1="42" y1="52" x2="42" y2="60"/><line x1="38" y1="54" x2="46" y2="58"/>' +
+         '<line x1="46" y1="54" x2="38" y2="58"/></g>',
+    storm: cloud +
+         '<path d="M33 48l-6 9h5l-3 8 10-11h-5l4-6z" fill="#ef9d2f"/>'
+  };
+
+  return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 64 64" aria-hidden="true" focusable="false">' +
+         (shapes[name] || shapes.cloud) + '</svg>';
+}
+
+
+/* ------------------------------------------------------------------
+   4. SMALL HELPERS
+   ------------------------------------------------------------------ */
+
+/* Open-Meteo sends Celsius. Everything is stored in Celsius and only
+   converted when it is drawn, so switching the unit never needs a new
+   network request. */
+function showTemp(celsius, unit) {
+  return unit === 'f' ? Math.round(celsius * 9 / 5 + 32) : Math.round(celsius);
+}
+
+/* "2026-12-12T09:00" -> "9 AM". Sliced as a string instead of parsed
+   with new Date(), because a Date would move the hour into the
+   browser's timezone and the city may be in another one. */
+function showHour(isoTime) {
+  const hour = Number(isoTime.slice(11, 13));
+  const suffix = hour < 12 ? 'AM' : 'PM';
+  const twelve = hour % 12 === 0 ? 12 : hour % 12;
+  return twelve + ' ' + suffix;
+}
+
+/* "2026-12-12" -> "Sat". Built in UTC on purpose so the date cannot
+   slip backwards by a day in a timezone behind the city. */
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function showDay(isoDate, index) {
+  if (index === 0) return 'Today';
+  const parts = isoDate.split('-').map(Number);
+  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  return WEEKDAYS[date.getUTCDay()];
+}
+
+/* A city name typed by a person ends up inside HTML, so it is escaped
+   first. Cheap habit, and it stops broken markup. */
+function escapeHtml(text) {
+  return String(text)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function placeLabel(place) {
+  return [place.name, place.admin1, place.country].filter(Boolean).join(', ');
+}
+
+
+/* ------------------------------------------------------------------
+   5. SEARCHING FOR A CITY
+
+   Two ways to search: type and pick a suggestion, or press Enter.
+   Suggestions come from the geocoding API, asked at most every 300 ms
+   while typing. Asking on every keystroke would fire a request per
+   letter and get the answers back in the wrong order.
+   ------------------------------------------------------------------ */
+
+let debounceTimer = null;
+let suggestions = [];      // the places currently in the dropdown
+let activeIndex = -1;      // which suggestion the arrow keys point at
+let suggestionRequest = null;  // AbortController for the dropdown lookup
+
+el.input.addEventListener('input', function () {
+  const text = el.input.value.trim();
+  clearTimeout(debounceTimer);
+
+  if (text.length < 2) {
+    closeSuggestions();
+    return;
+  }
+
+  debounceTimer = setTimeout(function () {
+    loadSuggestions(text);
+  }, 300);
+});
+
+async function loadSuggestions(text) {
+  // Cancel the previous dropdown request. If it still arrives, its
+  // promise rejects with AbortError and we ignore it below.
+  if (suggestionRequest) suggestionRequest.abort();
+  suggestionRequest = new AbortController();
+
+  try {
+    const places = await geocodeCity(text, suggestionRequest.signal);
+    // The user may have typed more while this was in flight. If the box
+    // no longer holds what we searched for, drop the answer.
+    if (el.input.value.trim() !== text) return;
+    showSuggestions(places);
+  } catch (error) {
+    if (error.name !== 'AbortError') closeSuggestions();
+  }
+}
+
+function showSuggestions(places) {
+  suggestions = places;
+  activeIndex = -1;
+
+  if (!places.length) {
+    el.suggestions.innerHTML = '<li class="empty">No city found. Check the spelling, or try a bigger town nearby.</li>';
+    el.suggestions.hidden = false;
+    el.input.setAttribute('aria-expanded', 'true');
+    return;
+  }
+
+  el.suggestions.innerHTML = places.map(function (place, index) {
+    return '<li role="option" id="suggestion-' + index + '" data-index="' + index + '" aria-selected="false">' +
+             '<span class="name">' + escapeHtml(place.name) + '</span>' +
+             '<span class="where">' + escapeHtml([place.admin1, place.country].filter(Boolean).join(', ')) + '</span>' +
+           '</li>';
+  }).join('');
+
+  el.suggestions.hidden = false;
+  el.input.setAttribute('aria-expanded', 'true');
+}
+
+function closeSuggestions() {
+  el.suggestions.hidden = true;
+  el.suggestions.innerHTML = '';
+  el.input.setAttribute('aria-expanded', 'false');
+  el.input.removeAttribute('aria-activedescendant');
+  suggestions = [];
+  activeIndex = -1;
+}
+
+function highlight(index) {
+  const items = el.suggestions.querySelectorAll('li[role="option"]');
+  if (!items.length) return;
+  activeIndex = (index + items.length) % items.length;
+
+  items.forEach(function (item, i) {
+    item.setAttribute('aria-selected', i === activeIndex ? 'true' : 'false');
+  });
+  el.input.setAttribute('aria-activedescendant', 'suggestion-' + activeIndex);
+}
+
+/* Clicking a suggestion. The listener is on the list, not on each item,
+   because the items are recreated on every keystroke. */
+el.suggestions.addEventListener('click', function (event) {
+  const item = event.target.closest('li[role="option"]');
+  if (!item) return;
+  choosePlace(suggestions[Number(item.dataset.index)]);
+});
+
+el.input.addEventListener('keydown', function (event) {
+  if (el.suggestions.hidden) return;
+
+  if (event.key === 'ArrowDown') {
+    event.preventDefault();
+    highlight(activeIndex + 1);
+  } else if (event.key === 'ArrowUp') {
+    event.preventDefault();
+    highlight(activeIndex - 1);
+  } else if (event.key === 'Enter' && activeIndex >= 0) {
+    event.preventDefault();
+    choosePlace(suggestions[activeIndex]);
+  } else if (event.key === 'Escape') {
+    closeSuggestions();
+  }
+});
+
+/* A click anywhere else closes the dropdown. */
+document.addEventListener('click', function (event) {
+  if (!event.target.closest('.search')) closeSuggestions();
+});
+
+/* Enter without picking a suggestion: take the first match. */
+el.form.addEventListener('submit', async function (event) {
+  event.preventDefault();
+  const text = el.input.value.trim();
+  if (!text) return;
+
+  if (activeIndex >= 0 && suggestions[activeIndex]) {
+    choosePlace(suggestions[activeIndex]);
+    return;
+  }
+
+  closeSuggestions();
+  showLoading();
+  state.lastAction = function () { searchFor(text); };
+
+  try {
+    const places = await geocodeCity(text);
+    if (!places.length) {
+      showError('No city found',
+        'Nothing matched "' + text + '". Check the spelling, or try the nearest bigger city.');
+      return;
+    }
+    await loadWeather(places[0]);
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    showError('Could not search for that city', error.message);
+  }
+});
+
+async function searchFor(text) {
+  const places = await geocodeCity(text);
+  if (places.length) await loadWeather(places[0]);
+}
+
+function choosePlace(place) {
+  if (!place) return;
+  closeSuggestions();
+  el.input.value = '';
+  el.input.blur();
+  loadWeather(place);
+}
+
+
+/* ------------------------------------------------------------------
+   6. LOADING THE WEATHER
+
+   This is the heart of the project, so read it twice.
+
+   `fetch` sends the request and returns a Promise. `await` waits for it.
+   The response has a `.ok` flag: false means the server answered with an
+   error status (404, 500 and so on). `response.json()` reads the body
+   and parses the JSON text into a real JavaScript object. That is also a
+   Promise, so it is awaited too.
+
+   Any network problem (no wifi, wrong domain, blocked by CORS) makes
+   `fetch` itself reject. That lands in the catch block.
+   ------------------------------------------------------------------ */
+
+async function geocodeCity(name, signal) {
+  // URLSearchParams builds ?name=...&count=... and encodes spaces for us.
+  const params = new URLSearchParams({
+    name: name,
+    count: '6',
+    language: 'en',
+    format: 'json'
+  });
+
+  const response = await fetch(API.geocode + '?' + params.toString(), { signal: signal });
+
+  if (!response.ok) {
+    throw new Error('City search failed with status ' + response.status + '.');
+  }
+
+  const data = await response.json();
+  return data.results || [];   // no matches means the key is missing entirely
+}
+
+async function fetchForecast(place, signal) {
+  const params = new URLSearchParams({
+    latitude: place.latitude,
+    longitude: place.longitude,
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,weather_code,wind_speed_10m',
+    hourly: 'temperature_2m,weather_code',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    timezone: 'auto',
+    forecast_days: '7'
+  });
+
+  const response = await fetch(API.forecast + '?' + params.toString(), { signal: signal });
+
+  if (!response.ok) {
+    throw new Error('Weather request failed with status ' + response.status + '.');
+  }
+
+  return response.json();
+}
+
+async function loadWeather(place) {
+  showLoading();
+
+  // Abort the request that is still running, if any. Without this, a
+  // slow answer for the old city can arrive after the new one and
+  // overwrite it.
+  if (state.controller) state.controller.abort();
+  state.controller = new AbortController();
+
+  const requestId = ++state.requestId;
+  state.lastAction = function () { loadWeather(place); };
+
+  try {
+    const data = await fetchForecast(place, state.controller.signal);
+
+    // Belt and braces: if a newer request has started, drop this one.
+    if (requestId !== state.requestId) return;
+
+    state.place = place;
+    state.data = data;
+
+    render();
+    rememberPlace(place);
+    hideLoading();
+  } catch (error) {
+    if (error.name === 'AbortError') return;     // replaced on purpose, not a failure
+    if (requestId !== state.requestId) return;
+
+    showError('Could not load the weather', friendlyMessage(error));
+  }
+}
+
+/* fetch throws a bare "Failed to fetch" when the network is down, which
+   means nothing to a person. This turns errors into sentences. */
+function friendlyMessage(error) {
+  if (error instanceof TypeError) {
+    return 'The weather service could not be reached. Check your internet connection and try again.';
+  }
+  return error.message || 'Something unexpected happened.';
+}
+
+
+/* ------------------------------------------------------------------
+   7. DRAWING IT ON THE PAGE
+
+   All three parts read from `state`, so drawing again after a unit
+   change or a refresh is just `render()`.
+   ------------------------------------------------------------------ */
+
+function render() {
+  if (!state.data || !state.place) return;
+  // Unhide first: the chart is drawn to the width of its container, and a
+  // hidden container measures zero.
+  el.weather.hidden = false;
+  renderCurrent();
+  renderHourly();
+  renderDaily();
+}
+
+function renderCurrent() {
+  const place = state.place;
+  const current = state.data.current;
+  const today = state.data.daily;
+  const unit = state.unit;
+  const condition = describe(current.weather_code);
+
+  el.placeName.textContent = place.name;
+  el.placeSub.textContent = [place.admin1, place.country].filter(Boolean).join(', ') || ' ';
+
+  el.nowIcon.innerHTML = icon(condition.icon, 84);
+  el.nowTemp.textContent = showTemp(current.temperature_2m, unit);
+  el.nowDesc.textContent = condition.text;
+  el.nowFeels.textContent = 'Feels like ' + showTemp(current.apparent_temperature, unit) + '°';
+  el.nowHilo.textContent = 'H ' + showTemp(today.temperature_2m_max[0], unit) + '° · L ' +
+                           showTemp(today.temperature_2m_min[0], unit) + '°';
+
+  el.statHumidity.textContent = Math.round(current.relative_humidity_2m) + '%';
+  el.statWind.textContent = Math.round(current.wind_speed_10m) + ' km/h';
+  el.statRain.textContent = Math.round(today.precipitation_probability_max[0] || 0) + '%';
+  el.statTime.textContent = showHour(current.time);
+}
+
+/* The chart is one SVG built as a string: a line through 24 points, a
+   soft fill underneath, a dot and a label every three hours.
+
+   The maths is only two lines. Map each index to an x position across
+   the width, and each temperature to a y position between the coldest
+   and warmest value. Everything else is decoration. */
+function renderHourly() {
+  const hourly = state.data.hourly;
+  const unit = state.unit;
+
+  // Start at the current hour, not at midnight, so "next 24 hours"
+  // really means the next 24.
+  const currentHour = state.data.current.time.slice(0, 13);   // "2026-12-12T09"
+  let start = hourly.time.findIndex(function (time) { return time.slice(0, 13) === currentHour; });
+  if (start < 0) start = 0;
+
+  const times = hourly.time.slice(start, start + 24);
+  const temps = hourly.temperature_2m.slice(start, start + 24)
+    .map(function (celsius) { return showTemp(celsius, unit); });
+  const codes = hourly.weather_code.slice(start, start + 24);
+
+  if (temps.length < 2) {
+    el.chart.innerHTML = '<p class="muted">No hourly data for this place.</p>';
+    return;
+  }
+
+  // The chart is drawn at the width it actually has on screen, so the
+  // labels stay the same size on a phone and on a laptop. A narrow chart
+  // shows every sixth hour instead of every third, or the labels collide.
+  const width = Math.max(el.chart.clientWidth || 720, 260);
+  const height = 200;
+  const pad = { left: 22, right: 22, top: 38, bottom: 34 };
+  const labelStep = width < 560 ? 6 : 3;
+
+  const coldest = Math.min.apply(null, temps);
+  const warmest = Math.max.apply(null, temps);
+  const spread = Math.max(warmest - coldest, 1);   // never divide by zero
+
+  function x(index) {
+    return pad.left + index * (width - pad.left - pad.right) / (temps.length - 1);
+  }
+  function y(value) {
+    return pad.top + (warmest - value) * (height - pad.top - pad.bottom) / spread;
+  }
+
+  const points = temps.map(function (value, index) {
+    return [x(index), y(value)];
+  });
+
+  const linePath = points.map(function (point, index) {
+    return (index === 0 ? 'M' : 'L') + point[0].toFixed(1) + ' ' + point[1].toFixed(1);
+  }).join(' ');
+
+  const areaPath = linePath +
+    ' L ' + x(temps.length - 1).toFixed(1) + ' ' + (height - pad.bottom) +
+    ' L ' + x(0).toFixed(1) + ' ' + (height - pad.bottom) + ' Z';
+
+  // Labels every three hours keep the axis readable. All 24 would collide.
+  let marks = '';
+  points.forEach(function (point, index) {
+    if (index % labelStep !== 0) return;
+    marks +=
+      '<circle cx="' + point[0].toFixed(1) + '" cy="' + point[1].toFixed(1) + '" r="3.5" fill="#1e6feb" stroke="#ffffff" stroke-width="2"/>' +
+      '<text class="value" x="' + point[0].toFixed(1) + '" y="' + (point[1] - 12).toFixed(1) + '" text-anchor="middle">' +
+        temps[index] + '°</text>' +
+      '<text class="axis" x="' + point[0].toFixed(1) + '" y="' + (height - 10) + '" text-anchor="middle">' +
+        showHour(times[index]) + '</text>';
+  });
+
+  el.chart.innerHTML =
+    '<svg viewBox="0 0 ' + width + ' ' + height + '" role="img" aria-label="Temperature over the next 24 hours">' +
+      '<defs>' +
+        '<linearGradient id="tempFill" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#1e6feb" stop-opacity="0.22"/>' +
+          '<stop offset="100%" stop-color="#1e6feb" stop-opacity="0"/>' +
+        '</linearGradient>' +
+      '</defs>' +
+      '<path d="' + areaPath + '" fill="url(#tempFill)"/>' +
+      '<path d="' + linePath + '" fill="none" stroke="#1e6feb" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+      marks +
+    '</svg>';
+}
+
+function renderDaily() {
+  const daily = state.data.daily;
+  const unit = state.unit;
+
+  // One shared scale for all seven bars, so their lengths compare.
+  const weekMin = Math.min.apply(null, daily.temperature_2m_min);
+  const weekMax = Math.max.apply(null, daily.temperature_2m_max);
+  const weekSpread = Math.max(weekMax - weekMin, 1);
+
+  el.dailyList.innerHTML = daily.time.map(function (date, index) {
+    const condition = describe(daily.weather_code[index]);
+    const low = daily.temperature_2m_min[index];
+    const high = daily.temperature_2m_max[index];
+
+    const left = (low - weekMin) / weekSpread * 100;
+    const width = Math.max((high - low) / weekSpread * 100, 4);
+
+    return '<li>' +
+      '<span class="day-name">' + showDay(date, index) + '</span>' +
+      '<span aria-hidden="true">' + icon(condition.icon, 28) + '</span>' +
+      '<span class="day-desc">' + condition.text + '</span>' +
+      '<span class="bar" aria-hidden="true"><span style="left:' + left.toFixed(1) + '%;width:' + width.toFixed(1) + '%"></span></span>' +
+      '<span class="temps"><b>' + showTemp(high, unit) + '°</b><i>' + showTemp(low, unit) + '°</i></span>' +
+    '</li>';
+  }).join('');
+}
+
+function showLoading() {
+  el.loading.hidden = false;
+  el.error.hidden = true;
+  el.weather.hidden = true;
+}
+
+function hideLoading() {
+  el.loading.hidden = true;
+}
+
+function showError(title, message) {
+  hideLoading();
+  el.weather.hidden = true;
+  el.errorTitle.textContent = title;
+  el.errorText.textContent = message;
+  el.error.hidden = false;
+}
+
+el.retry.addEventListener('click', function () {
+  el.error.hidden = true;
+  if (typeof state.lastAction === 'function') state.lastAction();
+});
+
+
+/* Rotating a phone or resizing a window changes how much room the chart
+   has, so it is drawn again. The timer stops it redrawing 60 times a
+   second while a window is being dragged. */
+let resizeTimer = null;
+
+window.addEventListener('resize', function () {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function () {
+    if (state.data) renderHourly();
+  }, 150);
+});
+
+
+/* ------------------------------------------------------------------
+   8. THE °C / °F SWITCH
+
+   No network request. The data is already in Celsius, so changing the
+   unit is only a redraw.
+   ------------------------------------------------------------------ */
+
+el.unitButtons.forEach(function (button) {
+  button.addEventListener('click', function () {
+    state.unit = button.dataset.unit;
+    saveUnit(state.unit);
+    el.unitButtons.forEach(function (other) {
+      const on = other.dataset.unit === state.unit;
+      other.classList.toggle('is-on', on);
+      other.setAttribute('aria-pressed', String(on));
+    });
+    render();
+  });
+});
+
+
+/* ------------------------------------------------------------------
+   9. RECENT CITIES, IN LOCALSTORAGE
+
+   localStorage keeps a few small strings in the browser after the tab
+   closes. It only stores text, so a place is saved as JSON and parsed
+   back on the next visit. Some browsers block it (private mode, or a
+   file opened in a way that forbids storage), so every read and write
+   is wrapped in try/catch: if it fails, the app still works, it just
+   forgets.
+   ------------------------------------------------------------------ */
+
+function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    /* storage is unavailable; nothing to do */
+  }
+}
+
+function saveUnit(unit) {
+  writeStorage(STORAGE.unit, unit);
+}
+
+function rememberPlace(place) {
+  const simple = {
+    name: place.name,
+    admin1: place.admin1,
+    country: place.country,
+    latitude: place.latitude,
+    longitude: place.longitude
+  };
+
+  // Same city opened again moves to the front instead of repeating.
+  state.recent = state.recent.filter(function (saved) {
+    return !(saved.name === simple.name && Math.abs(saved.latitude - simple.latitude) < 0.01);
+  });
+  state.recent.unshift(simple);
+  state.recent = state.recent.slice(0, 5);
+
+  writeStorage(STORAGE.recent, state.recent);
+  writeStorage(STORAGE.lastPlace, simple);
+  renderRecent();
+}
+
+function renderRecent() {
+  el.recent.innerHTML = state.recent.map(function (place, index) {
+    return '<button type="button" class="chip" data-index="' + index + '">' +
+             escapeHtml(place.name) + '</button>';
+  }).join('');
+}
+
+el.recent.addEventListener('click', function (event) {
+  const chip = event.target.closest('.chip');
+  if (!chip) return;
+  loadWeather(state.recent[Number(chip.dataset.index)]);
+});
+
+
+/* ------------------------------------------------------------------
+   10. START UP
+
+   Restore the unit and the recent list, then load either the last city
+   opened or Hyderabad. Opening straight onto a real city is friendlier
+   than an empty screen, and it gives the page something to show on the
+   very first visit.
+   ------------------------------------------------------------------ */
+
+function start() {
+  const savedUnit = readStorage(STORAGE.unit, 'c');
+  state.unit = savedUnit === 'f' ? 'f' : 'c';
+  el.unitButtons.forEach(function (button) {
+    const on = button.dataset.unit === state.unit;
+    button.classList.toggle('is-on', on);
+    button.setAttribute('aria-pressed', String(on));
+  });
+
+  state.recent = readStorage(STORAGE.recent, []);
+  if (!Array.isArray(state.recent)) state.recent = [];
+  renderRecent();
+
+  const lastPlace = readStorage(STORAGE.lastPlace, null);
+  const place = lastPlace && lastPlace.latitude ? lastPlace : DEFAULT_PLACE;
+
+  el.input.focus({ preventScroll: true });
+  loadWeather(place);
+}
+
+start();
+</script>
+</body>
+</html>
